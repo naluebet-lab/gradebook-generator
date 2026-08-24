@@ -19,15 +19,26 @@ export default function RosterUploader({ rooms, onChange }: Props) {
     const warnings: string[] = [];
     const newRooms: RoomRoster[] = [];
     for (const file of Array.from(files)) {
-      if (!file.name.toLowerCase().endsWith('.csv')) {
-        warnings.push(`ข้าม "${file.name}" — รองรับเฉพาะไฟล์ .csv`);
-        continue;
-      }
+      const name = file.name.toLowerCase();
       try {
-        const text = await decodeRosterFile(file, encoding === 'auto' ? undefined : encoding);
-        const { roster, warnings: w } = parseRosterCsv(text, file.name);
-        newRooms.push(roster);
-        warnings.push(...w);
+        if (name.endsWith('.csv')) {
+          const text = await decodeRosterFile(file, encoding === 'auto' ? undefined : encoding);
+          const { roster, warnings: w } = parseRosterCsv(text, file.name);
+          newRooms.push(roster);
+          warnings.push(...w);
+        } else if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+          const { parseRosterXlsx } = await import('../lib/xlsxRoster');
+          const { roster, warnings: w } = await parseRosterXlsx(file);
+          newRooms.push(roster);
+          warnings.push(...w);
+        } else if (name.endsWith('.pdf')) {
+          const { parseRosterPdf } = await import('../lib/pdfRoster');
+          const { roster, warnings: w } = await parseRosterPdf(file);
+          newRooms.push(roster);
+          warnings.push(...w);
+        } else {
+          warnings.push(`ข้าม "${file.name}" — รองรับเฉพาะไฟล์ .csv, .xlsx, .xls, .pdf`);
+        }
       } catch (e) {
         warnings.push(`อ่านไฟล์ "${file.name}" ไม่สำเร็จ: ${(e as Error).message}`);
       }
@@ -55,7 +66,7 @@ export default function RosterUploader({ rooms, onChange }: Props) {
     <div>
       <div className="field-grid" style={{ marginBottom: 14 }}>
         <div className="field">
-          <label>Encoding ของไฟล์ CSV</label>
+          <label>Encoding ของไฟล์ CSV (ไม่เกี่ยวกับ .xlsx/.pdf)</label>
           <select value={encoding} onChange={(e) => setEncoding(e.target.value as RosterEncoding | 'auto')}>
             <option value="auto">ตรวจจับอัตโนมัติ (แนะนำ)</option>
             <option value="tis-620">TIS-620 / Windows-874 (ไฟล์จาก ศธ.02)</option>
@@ -74,11 +85,13 @@ export default function RosterUploader({ rooms, onChange }: Props) {
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
       >
-        {busy ? 'กำลังอ่านไฟล์…' : 'ลากไฟล์ CSV รายชื่อมาวาง หรือคลิกเพื่อเลือกไฟล์ (เลือกได้หลายไฟล์ = หลายห้อง)'}
+        {busy
+          ? 'กำลังอ่านไฟล์…'
+          : 'ลากไฟล์รายชื่อมาวาง (.csv, .xlsx, .xls, .pdf) หรือคลิกเพื่อเลือกไฟล์ (เลือกได้หลายไฟล์ = หลายห้อง)'}
         <input
           ref={inputRef}
           type="file"
-          accept=".csv"
+          accept=".csv,.xlsx,.xls,.pdf"
           multiple
           style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}
           onChange={(e) => {
