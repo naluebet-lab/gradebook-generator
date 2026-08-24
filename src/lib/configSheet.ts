@@ -131,10 +131,12 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
     for (let i = 0; i < count; i++) {
       ws.getCell(r, 1).value = { formula: sectionAddr.nameCell.replace(/\$/g, '') };
       ws.getCell(r, 1).font = blackFont();
+      ws.getCell(r, 1).fill = fillFor(`FF${s.colors.light}`);
       ws.getCell(r, 1).alignment = LEFT_MID;
       ws.getCell(r, 1).border = allBorders();
       ws.getCell(r, 2).value = i + 1;
       ws.getCell(r, 2).font = blackFont();
+      ws.getCell(r, 2).fill = fillFor(`FF${s.colors.light}`);
       ws.getCell(r, 2).alignment = CENTER;
       ws.getCell(r, 2).border = allBorders();
       const nameCell = ws.getCell(r, 3);
