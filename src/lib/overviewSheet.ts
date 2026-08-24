@@ -1,86 +1,97 @@
 import type { Workbook, Worksheet } from 'exceljs';
-import type { GeneratorConfig } from './types';
-import { colLetter } from './columns';
+import type { GeneratorConfig, RoomRoster } from './types';
+import { colLetter, type RoomSheetLayout } from './columns';
 import type { ConfigAddresses } from './configSheet';
-import { CONFIG_SHEET_NAME } from './configSheet';
-import { COLOR, blackFont, greenFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
-import type { SummarySheetResult } from './summarySheet';
-import type { RoomRoster } from './types';
-
-const CFG = `'${CONFIG_SHEET_NAME}'`;
+import { overviewSubtitleFormula } from './formulas';
+import { COLOR, blackFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import type { RoomSheetResult } from './roomSheet';
 
 export const OVERVIEW_SHEET_NAME = 'สรุปผลทุกห้อง';
 
-function fillFor(hex: string) {
-  return { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: `FF${hex}` } };
+function fillFor(argb: string) {
+  return { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } };
 }
 
 export function buildOverviewSheet(
   wb: Workbook,
   config: GeneratorConfig,
   rooms: RoomRoster[],
-  summaries: SummarySheetResult[],
+  roomLayouts: RoomSheetLayout[],
+  roomResults: RoomSheetResult[],
   cfgAddr: ConfigAddresses
 ): Worksheet {
   const ws = wb.addWorksheet(OVERVIEW_SHEET_NAME, {
-    views: [{ state: 'frozen', ySplit: 4 }],
-    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true },
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+    pageSetup: {
+      orientation: 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+      margins: { left: 0.75, right: 0.75, top: 1, bottom: 1, header: 0.51, footer: 0.51 },
+    },
   });
-  ws.pageSetup.printTitlesRow = '4:4';
 
   const bands = [...config.gradeBands].sort((a, b) => b.min - a.min);
-  const gradeLabels = [...bands.map((b) => b.grade), 'ขร.'];
+  const gradeLabels = bands.map((b) => b.grade); // ไม่รวม ขร. (แยกคอลัมน์ต่างหาก)
 
   const colRoom = 1;
   const colCount = 2;
   const colAvg = 3;
-  const colPass = 4;
-  const colFail = 5;
-  const gradeStartCol = 6;
-  const lastCol = gradeStartCol + gradeLabels.length - 1;
+  const gradeStartCol = 4;
+  const colAbsent = gradeStartCol + gradeLabels.length;
+  const colPass = colAbsent + 1;
+  const colFail = colPass + 1;
+  const lastCol = colFail;
 
-  ws.getColumn(colRoom).width = 18;
-  ws.getColumn(colCount).width = 14;
-  ws.getColumn(colAvg).width = 12;
-  ws.getColumn(colPass).width = 10;
-  ws.getColumn(colFail).width = 10;
-  for (let c = gradeStartCol; c <= lastCol; c++) ws.getColumn(c).width = 8;
+  ws.getColumn(colRoom).width = 16;
+  ws.getColumn(colCount).width = 10;
+  ws.getColumn(colAvg).width = 11;
+  for (let c = gradeStartCol; c <= colAbsent; c++) ws.getColumn(c).width = 8;
+  ws.getColumn(colPass).width = 8;
+  ws.getColumn(colFail).width = 8;
 
   ws.mergeCells(1, 1, 1, lastCol);
   const title = ws.getCell(1, 1);
-  title.value = { formula: `"สรุปผลทุกห้อง  "&${CFG}!${cfgAddr.subjectCode}&"  "&${CFG}!${cfgAddr.subjectName}` } as any;
-  title.font = { name: FONT_NAME, size: 16, bold: true, color: { argb: 'FF1F4E78' } };
+  title.value = `สรุปผลการเรียน ${config.subject.level} ทุกกลุ่ม`;
+  title.font = { name: FONT_NAME, size: 18, bold: true };
   title.alignment = LEFT_MID;
-  ws.getRow(1).height = 24;
+  ws.getRow(1).height = 26;
 
   ws.mergeCells(2, 1, 2, lastCol);
   const subtitle = ws.getCell(2, 1);
-  subtitle.value = {
-    formula: `${CFG}!${cfgAddr.level}&"   ภาคเรียนที่ "&${CFG}!${cfgAddr.semester}&"   ปีการศึกษา "&${CFG}!${cfgAddr.academicYear}&"   ครูผู้สอน "&${CFG}!${cfgAddr.teacherName}`,
-  } as any;
-  subtitle.font = greenFont({ size: 13 });
+  subtitle.value = { formula: overviewSubtitleFormula(cfgAddr) } as any;
+  subtitle.font = { name: FONT_NAME, size: 13 };
   subtitle.alignment = LEFT_MID;
 
   const headerRow = 4;
   const headerLabels: [number, string][] = [
-    [colRoom, 'ห้อง'],
-    [colCount, 'จำนวนนักเรียน'],
+    [colRoom, 'กลุ่ม'],
+    [colCount, 'จำนวน นร.'],
     [colAvg, 'คะแนนเฉลี่ย'],
-    [colPass, 'ผ่าน'],
-    [colFail, 'ไม่ผ่าน'],
   ];
   headerLabels.forEach(([col, label]) => {
     const c = ws.getCell(headerRow, col);
     c.value = label;
     c.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLOR.white } };
-    c.fill = fillFor('1F4E78');
+    c.fill = fillFor(COLOR.bannerFill);
     c.alignment = CENTER;
   });
   gradeLabels.forEach((g, i) => {
     const c = ws.getCell(headerRow, gradeStartCol + i);
     c.value = `เกรด ${g}`;
     c.font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLOR.white } };
-    c.fill = fillFor(g === 'ขร.' ? '9C0006' : '1F4E78');
+    c.fill = fillFor(COLOR.bannerFill);
+    c.alignment = CENTER;
+  });
+  [
+    [colAbsent, 'ขร.'],
+    [colPass, 'ผ่าน'],
+    [colFail, 'ไม่ผ่าน'],
+  ].forEach(([col, label]) => {
+    const c = ws.getCell(headerRow, col as number);
+    c.value = label;
+    c.font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLOR.white } };
+    c.fill = fillFor(COLOR.bannerFill);
     c.alignment = CENTER;
   });
   ws.getRow(headerRow).height = 24;
@@ -88,66 +99,80 @@ export function buildOverviewSheet(
   const firstDataRow = headerRow + 1;
   rooms.forEach((room, i) => {
     const row = firstDataRow + i;
-    const summary = summaries[i];
-    ws.getCell(row, colRoom).value = room.label;
-    ws.getCell(row, colRoom).font = blackFont({ bold: true });
+    const rl = roomLayouts[i];
+    const rr = roomResults[i];
+    const sheetRef = `'${rr.sheetName}'!`;
+    const nameLetter = colLetter(rl.colName);
+    const totalLetter = colLetter(rl.colTotal);
+    const gradeLetter = colLetter(rl.colGrade);
+    const nameRange = `${sheetRef}$${nameLetter}$${rr.firstDataRow}:$${nameLetter}$${rr.lastStudentRow}`;
+    const totalRange = `${sheetRef}$${totalLetter}$${rr.firstDataRow}:$${totalLetter}$${rr.lastStudentRow}`;
+    const gradeRange = `${sheetRef}$${gradeLetter}$${rr.firstDataRow}:$${gradeLetter}$${rr.lastStudentRow}`;
+
+    ws.getCell(row, colRoom).value = `${config.subject.level} ${room.label}`.trim();
+    ws.getCell(row, colRoom).font = blackFont();
     ws.getCell(row, colRoom).alignment = LEFT_MID;
 
-    ws.getCell(row, colCount).value = { formula: summary.countCell } as any;
-    ws.getCell(row, colAvg).value = { formula: summary.avgCell } as any;
-    ws.getCell(row, colPass).value = { formula: summary.passCell } as any;
-    ws.getCell(row, colFail).value = { formula: summary.failCell } as any;
-    [colCount, colAvg, colPass, colFail].forEach((c) => {
-      ws.getCell(row, c).font = greenFont();
+    ws.getCell(row, colCount).value = { formula: `COUNTA(${nameRange})` } as any;
+    ws.getCell(row, colAvg).value = { formula: `ROUND(AVERAGE(${totalRange}),2)` } as any;
+    [colCount, colAvg].forEach((c) => {
+      ws.getCell(row, c).font = blackFont();
       ws.getCell(row, c).alignment = CENTER;
     });
 
     gradeLabels.forEach((g, gi) => {
-      const gc = summary.gradeCountCells.find((x) => x.grade === g);
       const cell = ws.getCell(row, gradeStartCol + gi);
-      if (gc) cell.value = { formula: gc.cell } as any;
-      cell.font = greenFont({ size: 12 });
+      cell.value = { formula: `COUNTIF(${gradeRange},"${g}")` } as any;
+      cell.font = blackFont();
       cell.alignment = CENTER;
+    });
+
+    ws.getCell(row, colAbsent).value = { formula: `COUNTIF(${gradeRange},"ขร.")` } as any;
+    ws.getCell(row, colPass).value = {
+      formula: `COUNTA(${nameRange})-(COUNTIF(${gradeRange},"0")+COUNTIF(${gradeRange},"ขร."))`,
+    } as any;
+    ws.getCell(row, colFail).value = {
+      formula: `COUNTIF(${gradeRange},"0")+COUNTIF(${gradeRange},"ขร.")`,
+    } as any;
+    [colAbsent, colPass, colFail].forEach((c) => {
+      ws.getCell(row, c).font = blackFont();
+      ws.getCell(row, c).alignment = CENTER;
     });
   });
 
   const lastRoomRow = firstDataRow + rooms.length - 1;
 
   if (rooms.length > 0) {
-    const totalRow = lastRoomRow + 2;
-    ws.getCell(totalRow, colRoom).value = 'รวมทุกห้อง';
+    const totalRow = lastRoomRow + 1;
+    ws.getCell(totalRow, colRoom).value = 'รวมทั้งหมด';
     ws.getCell(totalRow, colRoom).font = blackFont({ bold: true });
     ws.getCell(totalRow, colRoom).alignment = LEFT_MID;
 
     const countLetter = colLetter(colCount);
     const avgLetter = colLetter(colAvg);
-    const passLetter = colLetter(colPass);
-    const failLetter = colLetter(colFail);
     const countRange = `${countLetter}${firstDataRow}:${countLetter}${lastRoomRow}`;
     const avgRange = `${avgLetter}${firstDataRow}:${avgLetter}${lastRoomRow}`;
 
     ws.getCell(totalRow, colCount).value = { formula: `SUM(${countRange})` } as any;
-    ws.getCell(totalRow, colAvg).value = {
-      formula: `IFERROR(ROUND(SUMPRODUCT(${countRange},${avgRange})/SUM(${countRange}),2),0)`,
-    } as any;
-    ws.getCell(totalRow, colPass).value = { formula: `SUM(${passLetter}${firstDataRow}:${passLetter}${lastRoomRow})` } as any;
-    ws.getCell(totalRow, colFail).value = { formula: `SUM(${failLetter}${firstDataRow}:${failLetter}${lastRoomRow})` } as any;
-    [colCount, colAvg, colPass, colFail].forEach((c) => {
-      ws.getCell(totalRow, c).font = blackFont({ bold: true });
-      ws.getCell(totalRow, c).alignment = CENTER;
-      ws.getCell(totalRow, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.yellowFill } };
-    });
-    ws.getCell(totalRow, colRoom).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.yellowFill } };
+    ws.getCell(totalRow, colAvg).value = { formula: `ROUND(AVERAGE(${avgRange}),2)` } as any;
 
-    gradeLabels.forEach((_, gi) => {
-      const col = gradeStartCol + gi;
+    const allDataCols = [colCount, colAvg, ...gradeLabels.map((_, i) => gradeStartCol + i), colAbsent, colPass, colFail];
+    for (const col of allDataCols) {
+      if (col === colCount || col === colAvg) continue;
       const letter = colLetter(col);
       const cell = ws.getCell(totalRow, col);
       cell.value = { formula: `SUM(${letter}${firstDataRow}:${letter}${lastRoomRow})` } as any;
       cell.font = blackFont({ bold: true });
       cell.alignment = CENTER;
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.yellowFill } };
-    });
+      cell.fill = fillFor(COLOR.yellowFill);
+    }
+    ws.getCell(totalRow, colCount).font = blackFont({ bold: true });
+    ws.getCell(totalRow, colCount).alignment = CENTER;
+    ws.getCell(totalRow, colCount).fill = fillFor(COLOR.yellowFill);
+    ws.getCell(totalRow, colAvg).font = blackFont({ bold: true });
+    ws.getCell(totalRow, colAvg).alignment = CENTER;
+    ws.getCell(totalRow, colAvg).fill = fillFor(COLOR.yellowFill);
+    ws.getCell(totalRow, colRoom).fill = fillFor(COLOR.yellowFill);
   }
 
   return ws;

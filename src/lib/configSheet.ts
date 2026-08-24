@@ -1,6 +1,7 @@
 import type { Workbook } from 'exceljs';
 import type { GeneratorConfig, SectionConfig } from './types';
-import { COLOR, blackFont, blueInputFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import { BEHAVIOR_RAW_LABELS } from './columns';
+import { COLOR, blackFont, blueInputFont, redFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
 
 export const CONFIG_SHEET_NAME = 'ตั้งค่ารายวิชา';
 
@@ -24,32 +25,37 @@ export interface ConfigAddresses {
   }[];
 }
 
-function sectionHeaderRow(ws: import('exceljs').Worksheet, row: number, text: string) {
-  const cell = ws.getCell(row, 1);
-  ws.mergeCells(row, 1, row, 4);
+function fillFor(argb: string) {
+  return { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } };
+}
+
+function headerCell(ws: import('exceljs').Worksheet, row: number, col: number, text: string, size = 14) {
+  const cell = ws.getCell(row, col);
   cell.value = text;
-  cell.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLOR.white } };
-  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
-  cell.alignment = LEFT_MID;
+  cell.font = { name: FONT_NAME, size, bold: true, color: { argb: COLOR.white } };
+  cell.fill = fillFor(COLOR.bannerFill);
+  cell.alignment = CENTER;
 }
 
 export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigAddresses {
   const ws = wb.addWorksheet(CONFIG_SHEET_NAME, {
-    properties: { tabColor: { argb: 'FF1F4E78' } },
+    views: [{ showGridLines: false }],
+    properties: { tabColor: { argb: COLOR.bannerFill } },
   });
-  ws.columns = [{ width: 26 }, { width: 22 }, { width: 30 }, { width: 16 }, { width: 30 }];
+  ws.columns = [{ width: 30 }, { width: 22 }, { width: 30 }, { width: 14 }];
 
-  // Row 1: Title
-  ws.mergeCells(1, 1, 1, 5);
+  ws.mergeCells(1, 1, 1, 4);
   const title = ws.getCell(1, 1);
-  title.value = 'ตั้งค่ารายวิชา (แหล่งข้อมูลกลาง - แก้ที่นี่ที่เดียว ทุกห้องเปลี่ยนตาม)';
-  title.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: 'FF1F4E78' } };
+  title.value = 'ตั้งค่ารายวิชา — กรอกที่นี่ที่เดียว ทุกห้องเปลี่ยนตามทันที';
+  title.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: COLOR.red } };
   title.alignment = LEFT_MID;
-  ws.getRow(1).height = 28;
+  ws.getRow(1).height = 26;
 
-  let r = 3;
-  sectionHeaderRow(ws, r, 'ข้อมูลรายวิชา');
-  r++;
+  ws.mergeCells(2, 1, 2, 4);
+  const note = ws.getCell(2, 1);
+  note.value = 'ช่องพื้นเหลือง/ตัวอักษรสีน้ำเงิน = ช่องที่ครูกรอกเอง';
+  note.font = { name: FONT_NAME, size: 12, italic: true, color: { argb: 'FF595959' } };
+  note.alignment = LEFT_MID;
 
   const infoRows: { label: string; value: string }[] = [
     { label: 'รหัสวิชา', value: config.subject.subjectCode },
@@ -61,6 +67,7 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
   ];
   const infoAddr: Record<string, string> = {};
   const infoKeys = ['subjectCode', 'subjectName', 'teacherName', 'semester', 'academicYear', 'level'];
+  let r = 4;
   infoRows.forEach((info, i) => {
     const labelCell = ws.getCell(r, 1);
     labelCell.value = info.label;
@@ -69,124 +76,112 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
     const valueCell = ws.getCell(r, 2);
     valueCell.value = info.value || '';
     valueCell.font = blueInputFont();
+    valueCell.fill = fillFor(COLOR.yellowFill);
     valueCell.alignment = LEFT_MID;
-    valueCell.border = { bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } } };
     infoAddr[infoKeys[i]] = `$B$${r}`;
     r++;
   });
 
-  r++;
-  sectionHeaderRow(ws, r, 'การขาดเรียน / ขร.');
-  r++;
-  ws.getCell(r, 1).value = 'คะแนนหักต่อการขาดเรียน (ครั้งละ)';
-  ws.getCell(r, 1).font = blackFont();
-  ws.getCell(r, 1).alignment = LEFT_MID;
-  ws.getCell(r, 2).value = config.absencePenalty;
-  ws.getCell(r, 2).font = blueInputFont();
-  ws.getCell(r, 2).alignment = CENTER;
-  ws.getCell(r, 2).border = { bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } } };
-  const absencePenaltyAddr = `$B$${r}`;
-  r++;
-  ws.getCell(r, 1).value = 'ขาดเรียนตั้งแต่กี่ครั้งขึ้นไปติด ขร.';
-  ws.getCell(r, 1).font = blackFont();
-  ws.getCell(r, 1).alignment = LEFT_MID;
-  ws.getCell(r, 2).value = config.absenceThreshold;
-  ws.getCell(r, 2).font = blueInputFont();
-  ws.getCell(r, 2).alignment = CENTER;
-  ws.getCell(r, 2).border = { bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } } };
-  const absenceThresholdAddr = `$B$${r}`;
-  r++;
-
-  r++;
-  sectionHeaderRow(ws, r, 'หมวดคะแนน (ผลรวมคะแนนเต็มทุกหมวดต้องเท่ากับ 100)');
-  r++;
-  ['ลำดับ', 'ชื่อหมวด', 'คะแนนเต็ม'].forEach((h, i) => {
-    const c = ws.getCell(r, i + 1);
-    c.value = h;
-    c.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLOR.white } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF808080' } };
-    c.alignment = CENTER;
-  });
+  r += 1;
+  headerCell(ws, r, 1, 'ชื่อหมวดคะแนน');
+  headerCell(ws, r, 2, 'คะแนนเต็ม');
   r++;
 
   const sectionRows: ConfigAddresses['sectionRows'] = [];
   const sectionStartRow = r;
   config.sections.forEach((s, i) => {
-    ws.getCell(r, 1).value = i + 1;
-    ws.getCell(r, 1).font = blackFont();
-    ws.getCell(r, 1).alignment = CENTER;
-    ws.getCell(r, 2).value = s.name;
+    ws.getCell(r, 1).value = `${i + 1}. ${s.name}`;
+    ws.getCell(r, 1).font = blueInputFont();
+    ws.getCell(r, 1).fill = fillFor(`FF${s.colors.light}`);
+    ws.getCell(r, 1).alignment = LEFT_MID;
+    ws.getCell(r, 2).value = s.fullScore;
     ws.getCell(r, 2).font = blueInputFont();
-    ws.getCell(r, 2).alignment = LEFT_MID;
-    ws.getCell(r, 3).value = s.fullScore;
-    ws.getCell(r, 3).font = blueInputFont();
-    ws.getCell(r, 3).alignment = CENTER;
-    [1, 2, 3].forEach((c) => (ws.getCell(r, c).border = { bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } } }));
-    sectionRows.push({ row: r, nameCell: `$B$${r}`, fullScoreCell: `$C$${r}` });
+    ws.getCell(r, 2).fill = fillFor(COLOR.yellowFill);
+    ws.getCell(r, 2).alignment = CENTER;
+    sectionRows.push({ row: r, nameCell: `$A$${r}`, fullScoreCell: `$B$${r}` });
     r++;
   });
   const sumRow = r;
-  ws.getCell(r, 2).value = 'รวม';
+  ws.getCell(r, 1).value = 'รวมคะแนนเต็ม';
+  ws.getCell(r, 1).font = blackFont({ bold: true });
+  ws.getCell(r, 1).alignment = LEFT_MID;
+  ws.getCell(r, 2).value = { formula: `SUM(B${sectionStartRow}:B${sectionStartRow + config.sections.length - 1})` };
   ws.getCell(r, 2).font = blackFont({ bold: true });
-  ws.getCell(r, 2).alignment = { horizontal: 'right', vertical: 'middle' };
-  ws.getCell(r, 3).value = { formula: `SUM(C${sectionStartRow}:C${sectionStartRow + config.sections.length - 1})` };
-  ws.getCell(r, 3).font = blackFont({ bold: true });
-  ws.getCell(r, 3).alignment = CENTER;
-  const sumCell = `C${sumRow}`;
-  ws.getCell(r, 4).value = { formula: `IF(${sumCell}=100,"ครบ 100 ✓","⚠ ไม่ครบ 100")` };
-  ws.getCell(r, 4).font = blackFont({ bold: true });
-  ws.getCell(r, 4).alignment = LEFT_MID;
+  ws.getCell(r, 2).fill = fillFor(COLOR.goldFill);
+  ws.getCell(r, 2).alignment = CENTER;
+  ws.getCell(r, 3).value = { formula: `IF(B${r}=100,"ถูกต้อง","⚠ ผลรวมต้องเท่ากับ 100")` };
+  ws.getCell(r, 3).font = redFont({ bold: true, size: 13 });
+  ws.getCell(r, 3).alignment = LEFT_MID;
   r += 2;
 
-  sectionHeaderRow(ws, r, 'ชื่องาน / ชื่อการสอบ ของแต่ละช่องคะแนนดิบ (กรอกภายหลังได้ที่นี่ ไม่ต้องแก้ที่ชีตห้อง)');
-  r++;
-  ['หมวด', 'ลำดับช่อง', 'ชื่องาน / ชื่อการสอบ', 'คะแนนเต็มครั้งนี้'].forEach((h, i) => {
-    const c = ws.getCell(r, i + 1);
-    c.value = h;
-    c.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLOR.white } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF808080' } };
-    c.alignment = CENTER;
-  });
+  ['หมวด', 'ลำดับ', 'ชื่องาน / ชื่อการสอบ', 'คะแนนเต็ม'].forEach((h, i) => headerCell(ws, r, i + 1, h, 12));
   r++;
 
   const rawSlotRows: ConfigAddresses['rawSlotRows'] = [];
-  const scaleSections = config.sections.filter((s) => s.type === 'scale');
-  scaleSections.forEach((s: SectionConfig) => {
-    for (let i = 0; i < s.rawCount; i++) {
-      ws.getCell(r, 1).value = s.name;
+  config.sections.forEach((s: SectionConfig, si: number) => {
+    const sectionAddr = sectionRows[si];
+    const isBehavior = s.type === 'behavior';
+    const count = isBehavior ? 3 : s.rawCount;
+    for (let i = 0; i < count; i++) {
+      ws.getCell(r, 1).value = { formula: sectionAddr.nameCell.replace(/\$/g, '') };
       ws.getCell(r, 1).font = blackFont();
       ws.getCell(r, 1).alignment = LEFT_MID;
       ws.getCell(r, 2).value = i + 1;
       ws.getCell(r, 2).font = blackFont();
       ws.getCell(r, 2).alignment = CENTER;
-      ws.getCell(r, 3).value = '';
-      ws.getCell(r, 3).font = blueInputFont();
-      ws.getCell(r, 3).alignment = LEFT_MID;
-      ws.getCell(r, 4).value = '';
-      ws.getCell(r, 4).font = blueInputFont();
-      ws.getCell(r, 4).alignment = CENTER;
-      [1, 2, 3, 4].forEach((c) => (ws.getCell(r, c).border = { bottom: { style: 'thin', color: { argb: 'FFEEEEEE' } } }));
+      const nameCell = ws.getCell(r, 3);
+      nameCell.value = isBehavior ? BEHAVIOR_RAW_LABELS[i] : '';
+      nameCell.font = blueInputFont({ size: 13 });
+      nameCell.fill = fillFor(COLOR.yellowFill);
+      nameCell.alignment = LEFT_MID;
+      const scoreCell = ws.getCell(r, 4);
+      scoreCell.value = isBehavior ? '-' : '';
+      scoreCell.font = blueInputFont({ size: 13 });
+      scoreCell.fill = fillFor(COLOR.yellowFill);
+      scoreCell.alignment = CENTER;
       rawSlotRows.push({ sectionId: s.id, rawIndex: i, row: r, nameCell: `$C$${r}`, fullScoreCell: `$D$${r}` });
       r++;
     }
   });
 
   r += 1;
-  ws.mergeCells(r, 1, r + 6, 5);
-  const note = ws.getCell(r, 1);
-  note.value =
-    'คำอธิบาย:\n' +
-    '• กรอกข้อมูลรายวิชาและ "ชื่องาน/ชื่อการสอบ" ที่ชีตนี้ที่เดียว ทุกชีตห้องจะดึงไปแสดงเองด้วยสูตร ไม่ต้องกรอกซ้ำที่ชีตห้อง\n' +
-    '• ตัวอักษรสีน้ำเงิน = ช่องที่กรอกเอง / สีดำ = สูตรในชีตเดียวกัน / สีเขียว = ค่าที่ดึงจากชีตอื่น\n' +
-    '• ครั้งคะแนนดิบที่ไม่ได้ใช้จริง ให้เว้น "คะแนนเต็มครั้งนี้" ว่างไว้ ระบบจะไม่นำไปรวมเป็นตัวหาร\n' +
-    '• Excel ไม่รองรับสูตรสองทาง จึงต้องกรอกที่ชีตนี้แล้วให้ทุกห้องดึงไปแสดง หากต้องการกรอกจากชีตห้องได้โดยตรง ต้องแปลงเป็นไฟล์ .xlsm ที่มีมาโคร';
-  note.font = { name: FONT_NAME, size: 13, italic: true, color: { argb: 'FF595959' } };
-  note.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+  ws.getCell(r, 1).value = 'คะแนนหักต่อการขาดเรียน 1 ครั้ง';
+  ws.getCell(r, 1).font = blackFont();
+  ws.getCell(r, 1).alignment = LEFT_MID;
+  ws.getCell(r, 4).value = config.absencePenalty;
+  ws.getCell(r, 4).font = blueInputFont();
+  ws.getCell(r, 4).fill = fillFor(COLOR.yellowFill);
+  ws.getCell(r, 4).alignment = CENTER;
+  const absencePenaltyAddr = `$D$${r}`;
+  r++;
+  ws.getCell(r, 1).value = 'ขาดเรียนกี่ครั้งขึ้นไปจึงติด ขร. (ไม่ผ่าน)';
+  ws.getCell(r, 1).font = blackFont();
+  ws.getCell(r, 1).alignment = LEFT_MID;
+  ws.getCell(r, 4).value = config.absenceThreshold;
+  ws.getCell(r, 4).font = blueInputFont();
+  ws.getCell(r, 4).fill = fillFor(COLOR.yellowFill);
+  ws.getCell(r, 4).alignment = CENTER;
+  const absenceThresholdAddr = `$D$${r}`;
+  r += 2;
 
-  ws.getColumn(1).width = 22;
-  ws.getColumn(2).width = 22;
-  ws.getColumn(3).width = 34;
-  ws.getColumn(4).width = 18;
+  ws.getCell(r, 1).value = 'คำแนะนำ';
+  ws.getCell(r, 1).font = blackFont({ bold: true });
+  r++;
+  const notes = [
+    'ชื่องาน/ชื่อการสอบ และคะแนนเต็ม ที่กรอกในตารางนี้ จะไปแสดงบนหัวคอลัมน์ของทุกชีตห้องอัตโนมัติ',
+    'ครั้งที่ยังไม่ได้ใช้ ให้เว้นคะแนนเต็มว่างไว้ ระบบจะไม่นำมาคิดเป็นตัวหาร',
+    'คะแนนดิบของนักเรียนยังกรอกที่ชีตของแต่ละห้องตามเดิม',
+    'แก้ช่วงคะแนนตัดเกรดได้ที่ชีต "เกณฑ์ตัดเกรด"',
+    'นักเรียนที่ขาดเรียนถึงจำนวนครั้งที่กำหนดข้างต้นหรือมากกว่า จะได้ผลการเรียนเป็น ขร. (ไม่ผ่าน) โดยอัตโนมัติ',
+  ];
+  for (const line of notes) {
+    ws.mergeCells(r, 1, r, 4);
+    const c = ws.getCell(r, 1);
+    c.value = `• ${line}`;
+    c.font = { name: FONT_NAME, size: 12, color: { argb: 'FF595959' } };
+    c.alignment = LEFT_MID;
+    r++;
+  }
 
   return {
     subjectCode: infoAddr.subjectCode,
@@ -197,7 +192,7 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
     level: infoAddr.level,
     absencePenalty: absencePenaltyAddr,
     absenceThreshold: absenceThresholdAddr,
-    totalFullScoreCell: `$C$${sumRow}`,
+    totalFullScoreCell: `$B$${sumRow}`,
     sectionRows,
     rawSlotRows,
   };

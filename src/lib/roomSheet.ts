@@ -1,24 +1,31 @@
 import type { Workbook, Worksheet } from 'exceljs';
 import type { GeneratorConfig, RoomRoster } from './types';
-import { colLetter, type RoomSheetLayout, BEHAVIOR_RAW_LABELS } from './columns';
+import { colLetter, type RoomSheetLayout } from './columns';
 import type { ConfigAddresses } from './configSheet';
+import { CONFIG_SHEET_NAME } from './configSheet';
 import type { GradeBandsAddresses } from './gradeBandsSheet';
 import {
   sectionHeaderFormula,
   taskNameFormula,
   fullScoreRowFormula,
+  summaryHeaderFormula,
+  summaryFullScoreLabelFormula,
   scaleSummaryFormula,
   behaviorSummaryFormula,
   totalScoreFormula,
   gradeFormula,
   highlightExpr,
-  subjectHeaderFormula,
-  subjectSubHeaderFormula,
+  totalHeaderFormula,
+  roomTitleFormula,
+  roomSubtitleFormula,
 } from './formulas';
-import { COLOR, blackFont, blueInputFont, greenFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import { COLOR, blackFont, blueInputFont, greenFont, grayFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
 
 const YELLOW_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.yellowFill } } as const;
-const THIN = { style: 'thin', color: { argb: 'FFD9D9D9' } } as const;
+const GOLD_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.goldFill } } as const;
+const FIXED_HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.fixedHeaderFill } } as const;
+const REMARK_HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.remarkHeaderFill } } as const;
+const THIN = { style: 'thin', color: { argb: 'FF808080' } } as const;
 const ALL_BORDERS = { top: THIN, left: THIN, bottom: THIN, right: THIN };
 
 export interface RoomSheetResult {
@@ -43,25 +50,24 @@ export function buildRoomSheet(
   sheetName: string
 ): RoomSheetResult {
   const ws: Worksheet = wb.addWorksheet(sheetName, {
-    views: [{ state: 'frozen', xSplit: layout.colName, ySplit: 7 }],
+    views: [{ state: 'frozen', xSplit: layout.colName, ySplit: 7, showGridLines: false }],
     pageSetup: {
       orientation: 'landscape',
       fitToPage: true,
       fitToWidth: 1,
-      fitToHeight: 0,
-      horizontalCentered: true,
+      fitToHeight: 1,
+      margins: { left: 0.75, right: 0.75, top: 1, bottom: 1, header: 0.51, footer: 0.51 },
     },
   });
-  ws.pageSetup.printTitlesRow = '1:7';
 
-  ws.getColumn(layout.colNo).width = 6;
+  ws.getColumn(layout.colNo).width = 7;
   ws.getColumn(layout.colStudentId).width = 14;
-  ws.getColumn(layout.colName).width = 26;
+  ws.getColumn(layout.colName).width = 28;
   for (const sc of layout.sections) {
     for (const c of sc.rawCols) ws.getColumn(c).width = 9;
-    ws.getColumn(sc.summaryCol).width = 10;
+    ws.getColumn(sc.summaryCol).width = 9;
   }
-  ws.getColumn(layout.colTotal).width = 10;
+  ws.getColumn(layout.colTotal).width = 11;
   ws.getColumn(layout.colGrade).width = 9;
   ws.getColumn(layout.colRemark).width = 16;
 
@@ -73,21 +79,27 @@ export function buildRoomSheet(
 
   ws.mergeCells(titleRow, 1, titleRow, layout.lastCol);
   const titleCell = ws.getCell(titleRow, 1);
-  titleCell.value = { formula: `${subjectHeaderFormula(cfgAddr)}&"  |  ${room.label}"` } as any;
-  titleCell.font = { name: FONT_NAME, size: 16, bold: true, color: { argb: 'FF1F4E78' } };
+  titleCell.value = 'แบบบันทึกคะแนนและตัดเกรด';
+  titleCell.font = { name: FONT_NAME, size: 18, bold: true };
   titleCell.alignment = LEFT_MID;
-  ws.getRow(titleRow).height = 24;
+  ws.getRow(titleRow).height = 26;
 
   ws.mergeCells(subtitleRow, 1, subtitleRow, layout.lastCol);
   const subtitleCell = ws.getCell(subtitleRow, 1);
-  subtitleCell.value = { formula: subjectSubHeaderFormula(cfgAddr) } as any;
-  subtitleCell.font = greenFont({ size: 13 });
+  subtitleCell.value = { formula: roomTitleFormula(cfgAddr) } as any;
+  subtitleCell.font = { name: FONT_NAME, size: 14, bold: true };
   subtitleCell.alignment = LEFT_MID;
 
-  // แถวสำหรับหัวตาราง เลขที่ / เลขประจำตัว / ชื่อ-สกุล (merge แนวตั้ง 5-7)
-  ws.mergeCells(categoryRow, layout.colNo, fullScoreRow, layout.colNo);
-  ws.mergeCells(categoryRow, layout.colStudentId, fullScoreRow, layout.colStudentId);
-  ws.mergeCells(categoryRow, layout.colName, fullScoreRow, layout.colName);
+  ws.mergeCells(subtitleRow + 1, 1, subtitleRow + 1, layout.lastCol);
+  const subtitle2Cell = ws.getCell(subtitleRow + 1, 1);
+  subtitle2Cell.value = { formula: roomSubtitleFormula(cfgAddr, room.label) } as any;
+  subtitle2Cell.font = { name: FONT_NAME, size: 13 };
+  subtitle2Cell.alignment = LEFT_MID;
+
+  // เลขที่ / เลขประจำตัว / ชื่อ-สกุล — merge เฉพาะแถว 5:6, แถว 7 เป็นข้อความเตือนแยกต่างหาก
+  ws.mergeCells(categoryRow, layout.colNo, subheaderRow, layout.colNo);
+  ws.mergeCells(categoryRow, layout.colStudentId, subheaderRow, layout.colStudentId);
+  ws.mergeCells(categoryRow, layout.colName, subheaderRow, layout.colName);
   ws.mergeCells(categoryRow, layout.colTotal, fullScoreRow, layout.colTotal);
   ws.mergeCells(categoryRow, layout.colGrade, fullScoreRow, layout.colGrade);
   ws.mergeCells(categoryRow, layout.colRemark, fullScoreRow, layout.colRemark);
@@ -96,18 +108,43 @@ export function buildRoomSheet(
     [layout.colNo, 'เลขที่'],
     [layout.colStudentId, 'เลขประจำตัว'],
     [layout.colName, 'ชื่อ-สกุล'],
-    [layout.colTotal, 'คะแนนรวม'],
-    [layout.colGrade, 'เกรด'],
-    [layout.colRemark, 'หมายเหตุ'],
   ];
   for (const [col, label] of fixedHeaders) {
     const c = ws.getCell(categoryRow, col);
     c.value = label;
     c.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLOR.white } };
-    c.fill = fillFor('595959');
+    c.fill = FIXED_HEADER_FILL;
     c.alignment = CENTER;
     c.border = ALL_BORDERS;
   }
+
+  ws.mergeCells(fullScoreRow, layout.colNo, fullScoreRow, layout.colName);
+  const reminder = ws.getCell(fullScoreRow, layout.colNo);
+  reminder.value = `▼ คะแนนเต็มดึงจากชีต "${CONFIG_SHEET_NAME}" ▼`;
+  reminder.font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLOR.red } };
+  reminder.fill = YELLOW_FILL;
+  reminder.alignment = { horizontal: 'right', vertical: 'middle' };
+
+  const totalCell5 = ws.getCell(categoryRow, layout.colTotal);
+  totalCell5.value = { formula: totalHeaderFormula(cfgAddr.totalFullScoreCell) } as any;
+  totalCell5.font = { name: FONT_NAME, size: 14, bold: true };
+  totalCell5.fill = GOLD_FILL;
+  totalCell5.alignment = CENTER;
+  totalCell5.border = ALL_BORDERS;
+
+  const gradeCell5 = ws.getCell(categoryRow, layout.colGrade);
+  gradeCell5.value = 'เกรด';
+  gradeCell5.font = { name: FONT_NAME, size: 14, bold: true };
+  gradeCell5.fill = GOLD_FILL;
+  gradeCell5.alignment = CENTER;
+  gradeCell5.border = ALL_BORDERS;
+
+  const remarkCell5 = ws.getCell(categoryRow, layout.colRemark);
+  remarkCell5.value = 'หมายเหตุ';
+  remarkCell5.font = { name: FONT_NAME, size: 14, bold: true };
+  remarkCell5.fill = REMARK_HEADER_FILL;
+  remarkCell5.alignment = CENTER;
+  remarkCell5.border = ALL_BORDERS;
 
   // หัวหมวดคะแนนแต่ละหมวด
   for (const sc of layout.sections) {
@@ -118,70 +155,53 @@ export function buildRoomSheet(
     const sectionIdx = config.sections.findIndex((sec) => sec.id === s.id);
     const nameRow = cfgAddr.sectionRows[sectionIdx];
     const headCell = ws.getCell(categoryRow, startCol);
-    if (nameRow) {
-      headCell.value = { formula: sectionHeaderFormula(nameRow.nameCell, nameRow.fullScoreCell) } as any;
-    } else {
-      headCell.value = s.name;
-    }
+    headCell.value = { formula: sectionHeaderFormula(nameRow.nameCell, nameRow.fullScoreCell) } as any;
     headCell.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLOR.white } };
     headCell.fill = fillFor(s.colors.header);
     headCell.alignment = CENTER;
 
-    if (s.type === 'scale') {
-      const slotsForSection = cfgAddr.rawSlotRows.filter((r) => r.sectionId === s.id);
-      sc.rawCols.forEach((col, i) => {
-        const slot = slotsForSection[i];
-        const hc = ws.getCell(subheaderRow, col);
-        if (slot) hc.value = { formula: taskNameFormula(slot.nameCell) } as any;
-        hc.font = greenFont({ size: 12 });
-        hc.fill = fillFor(s.colors.light);
-        hc.alignment = CENTER;
-        hc.border = ALL_BORDERS;
+    const slotsForSection = cfgAddr.rawSlotRows.filter((r) => r.sectionId === s.id);
+    sc.rawCols.forEach((col, i) => {
+      const slot = slotsForSection[i];
+      const hc = ws.getCell(subheaderRow, col);
+      if (slot) hc.value = { formula: taskNameFormula(slot.nameCell) } as any;
+      hc.font = greenFont({ size: 11, bold: true });
+      hc.fill = fillFor(s.colors.light);
+      hc.alignment = CENTER;
+      hc.border = ALL_BORDERS;
 
-        const fc = ws.getCell(fullScoreRow, col);
+      const fc = ws.getCell(fullScoreRow, col);
+      if (s.type === 'scale') {
         if (slot) fc.value = { formula: fullScoreRowFormula(slot.fullScoreCell) } as any;
         fc.font = greenFont({ size: 12, bold: true });
-        fc.fill = YELLOW_FILL;
-        fc.alignment = CENTER;
-        fc.border = ALL_BORDERS;
-      });
-    } else {
-      sc.rawCols.forEach((col, i) => {
-        const hc = ws.getCell(subheaderRow, col);
-        hc.value = BEHAVIOR_RAW_LABELS[i] ?? '';
-        hc.font = blackFont({ size: 12 });
-        hc.fill = fillFor(s.colors.light);
-        hc.alignment = CENTER;
-        hc.border = ALL_BORDERS;
-
-        const fc = ws.getCell(fullScoreRow, col);
-        fc.value = i === 2 ? 'ครั้ง' : '±';
-        fc.font = blackFont({ size: 12 });
-        fc.fill = YELLOW_FILL;
-        fc.alignment = CENTER;
-        fc.border = ALL_BORDERS;
-      });
-    }
+      } else {
+        // จิตพิสัย: บวก / ลบ / ขาด×เกณฑ์
+        if (i === 0) fc.value = '+';
+        else if (i === 1) fc.value = '-';
+        else if (slot) fc.value = { formula: `"×"&${`'ตั้งค่ารายวิชา'!${cfgAddr.absencePenalty}`}` } as any;
+        fc.font = grayFont({ size: 12, bold: true });
+      }
+      fc.fill = YELLOW_FILL;
+      fc.alignment = CENTER;
+      fc.border = ALL_BORDERS;
+    });
 
     const sumHead = ws.getCell(subheaderRow, sc.summaryCol);
-    sumHead.value = 'รวม';
-    sumHead.font = blackFont({ size: 12, bold: true });
+    sumHead.value = { formula: summaryHeaderFormula(nameRow.fullScoreCell) } as any;
+    sumHead.font = { name: FONT_NAME, size: 12, bold: true };
     sumHead.fill = fillFor(s.colors.dark);
     sumHead.alignment = CENTER;
     sumHead.border = ALL_BORDERS;
 
-    const sectionConfigRow = nameRow;
     const sumFull = ws.getCell(fullScoreRow, sc.summaryCol);
-    if (sectionConfigRow) {
-      sumFull.value = { formula: fullScoreRowFormula(sectionConfigRow.fullScoreCell) } as any;
-    }
-    sumFull.font = greenFont({ size: 12, bold: true });
-    sumFull.fill = YELLOW_FILL;
+    sumFull.value = { formula: summaryFullScoreLabelFormula(nameRow.fullScoreCell) } as any;
+    sumFull.font = { name: FONT_NAME, size: 11, bold: true };
+    sumFull.fill = fillFor(s.colors.dark);
     sumFull.alignment = CENTER;
     sumFull.border = ALL_BORDERS;
   }
 
-  ws.getRow(categoryRow).height = 20;
+  ws.getRow(categoryRow).height = 22;
   ws.getRow(subheaderRow).height = 32;
   ws.getRow(fullScoreRow).height = 18;
 
@@ -203,6 +223,8 @@ export function buildRoomSheet(
 
     for (const sc of layout.sections) {
       const s = sc.section;
+      const sectionIdx = config.sections.findIndex((sec) => sec.id === s.id);
+      const nameRow = cfgAddr.sectionRows[sectionIdx];
       sc.rawCols.forEach((col) => {
         const c = ws.getCell(row, col);
         c.font = blueInputFont({ size: 13 });
@@ -213,29 +235,31 @@ export function buildRoomSheet(
       const summaryCell = ws.getCell(row, sc.summaryCol);
       if (s.type === 'scale') {
         summaryCell.value = {
-          formula: scaleSummaryFormula(sc.rawCols[0], sc.rawCols[sc.rawCols.length - 1], sc.summaryCol, row),
+          formula: scaleSummaryFormula(sc.rawCols[0], sc.rawCols[sc.rawCols.length - 1], nameRow.fullScoreCell, row),
         } as any;
       } else {
         summaryCell.value = {
-          formula: behaviorSummaryFormula(sc.rawCols[0], sc.rawCols[1], sc.rawCols[2], sc.summaryCol, row, cfgAddr.absencePenalty),
+          formula: behaviorSummaryFormula(sc.rawCols[0], sc.rawCols[1], sc.rawCols[2], nameRow.fullScoreCell, row, cfgAddr.absencePenalty),
         } as any;
       }
       summaryCell.font = blackFont({ size: 13, bold: true });
       summaryCell.fill = fillFor(s.colors.dark);
       summaryCell.alignment = CENTER;
+      summaryCell.numFmt = '0';
       summaryCell.border = ALL_BORDERS;
     }
 
     const totalCell = ws.getCell(row, layout.colTotal);
     totalCell.value = { formula: totalScoreFormula(layout.sections.map((s) => s.summaryCol), row) } as any;
-    totalCell.font = blackFont({ size: 14, bold: true });
+    totalCell.font = blackFont({ size: 13, bold: true });
     totalCell.fill = YELLOW_FILL;
     totalCell.alignment = CENTER;
+    totalCell.numFmt = '0';
     totalCell.border = ALL_BORDERS;
 
     const gradeCell = ws.getCell(row, layout.colGrade);
     gradeCell.value = { formula: gradeFormula(layout, cfgAddr, bandsAddr, row) } as any;
-    gradeCell.font = greenFont({ size: 14, bold: true });
+    gradeCell.font = blackFont({ size: 14, bold: true });
     gradeCell.fill = YELLOW_FILL;
     gradeCell.alignment = CENTER;
     gradeCell.border = ALL_BORDERS;
@@ -250,54 +274,65 @@ export function buildRoomSheet(
 
   if (room.students.length > 0) {
     ws.addConditionalFormatting({
-      ref: `A${firstDataRow}:${colLetter(layout.lastCol)}${lastStudentRow}`,
+      ref: `${colLetter(layout.colTotal)}${firstDataRow}:${colLetter(layout.colGrade)}${lastStudentRow}`,
       rules: [
         {
           type: 'expression',
           formulae: [highlightExpr(layout, firstDataRow)],
           priority: 1,
-          style: { fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.dangerFill } } },
+          style: {
+            fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.dangerFill } },
+            font: { bold: true, size: 13, color: { argb: COLOR.dangerText }, name: FONT_NAME },
+          },
         },
       ],
     });
   }
 
   // สถิติห้อง
-  let r = lastStudentRow + 2;
-  const statTotalLetter = colLetter(layout.colTotal);
-  const statRange = `${statTotalLetter}${firstDataRow}:${statTotalLetter}${lastStudentRow}`;
+  const statsStart = lastStudentRow + 2;
+  const totalRange = `${colLetter(layout.colTotal)}${firstDataRow}:${colLetter(layout.colTotal)}${lastStudentRow}`;
+  const nameRange = `${colLetter(layout.colName)}${firstDataRow}:${colLetter(layout.colName)}${lastStudentRow}`;
   const stats: { label: string; formula: string }[] = [
-    { label: 'จำนวนนักเรียน', formula: `COUNTA(C${firstDataRow}:C${lastStudentRow})` },
-    { label: 'คะแนนเฉลี่ย', formula: `IFERROR(ROUND(AVERAGE(${statRange}),2),0)` },
-    { label: 'คะแนนสูงสุด', formula: `IFERROR(MAX(${statRange}),0)` },
-    { label: 'คะแนนต่ำสุด', formula: `IFERROR(MIN(${statRange}),0)` },
+    { label: 'จำนวนนักเรียน', formula: `COUNTA(${nameRange})` },
+    { label: 'คะแนนเฉลี่ย', formula: `IFERROR(ROUND(AVERAGE(${totalRange}),2),0)` },
+    { label: 'คะแนนสูงสุด', formula: `IFERROR(MAX(${totalRange}),0)` },
+    { label: 'คะแนนต่ำสุด', formula: `IFERROR(MIN(${totalRange}),0)` },
   ];
   const statsRows: number[] = [];
-  for (const st of stats) {
-    ws.mergeCells(r, 1, r, layout.colName);
-    const lbl = ws.getCell(r, 1);
+  stats.forEach((st, i) => {
+    const row = statsStart + i;
+    const lbl = ws.getCell(row, 3);
     lbl.value = st.label;
     lbl.font = blackFont({ bold: true });
     lbl.alignment = LEFT_MID;
-    const val = ws.getCell(r, layout.colTotal);
+    const val = ws.getCell(row, 4);
     val.value = { formula: st.formula } as any;
-    val.font = blackFont({ bold: true });
+    val.font = blackFont();
     val.alignment = CENTER;
-    statsRows.push(r);
-    r++;
-  }
+    statsRows.push(row);
+  });
 
-  r += 1;
-  ws.mergeCells(r, 1, r + 4, layout.lastCol);
-  const help = ws.getCell(r, 1);
-  help.value =
-    'วิธีใช้งาน:\n' +
-    '• กรอกคะแนนดิบในช่องพื้นสีอ่อนของแต่ละหมวดเท่านั้น ช่องอื่นเป็นสูตรคำนวณอัตโนมัติ ห้ามแก้ไข\n' +
-    '• หมวดจิตพิสัย: กรอก "บวก" (คะแนนเสริม) "ลบ" (คะแนนหัก) และ "ขาด" (จำนวนครั้งที่ขาดเรียน) — ระบบจะคำนวณคะแนนและสถานะ ขร. ให้อัตโนมัติ\n' +
-    '• ชื่องาน/ชื่อการสอบและคะแนนเต็มของแต่ละครั้ง แก้ไขได้ที่ชีต "ตั้งค่ารายวิชา" เท่านั้น\n' +
-    '• แถวที่ไฮไลต์สีแดง = คะแนนรวมต่ำกว่า 50 หรือมีสถานะ ขร.';
-  help.font = { name: FONT_NAME, size: 12, italic: true, color: { argb: 'FF595959' } };
-  help.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+  const notesHeaderRow = statsStart + 6;
+  const helpHeader = ws.getCell(notesHeaderRow, 1);
+  helpHeader.value = 'วิธีใช้งาน';
+  helpHeader.font = blackFont({ bold: true });
+
+  const helpLines = [
+    'ช่องตัวอักษรสีเขียว = ดึงมาจากชีต "ตั้งค่ารายวิชา" (แก้ที่ชีตนั้นที่เดียว ทุกห้องเปลี่ยนตาม)',
+    'ช่องตัวอักษรสีน้ำเงิน = คะแนนดิบของนักเรียน ครูกรอกที่ชีตห้องนี้',
+    'ช่องคะแนนสรุป / คะแนนรวม / เกรด เป็นสูตร ห้ามพิมพ์ทับ',
+    'คะแนนทุกหมวดและคะแนนรวมปัดเป็นจำนวนเต็ม (ทศนิยมตั้งแต่ .5 ขึ้นไปปัดขึ้น ต่ำกว่า .5 ปัดลง)',
+    'แถวที่คะแนนรวมต่ำกว่า 50 หรือมีสถานะ ขร. จะไฮไลต์แดงอัตโนมัติ',
+  ];
+  helpLines.forEach((line, i) => {
+    const row = notesHeaderRow + 1 + i;
+    ws.mergeCells(row, 1, row, layout.lastCol);
+    const c = ws.getCell(row, 1);
+    c.value = line;
+    c.font = { name: FONT_NAME, size: 12, color: { argb: 'FF595959' } };
+    c.alignment = LEFT_MID;
+  });
 
   return {
     sheetName,

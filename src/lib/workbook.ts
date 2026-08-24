@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { GeneratorConfig } from './types';
-import { buildRoomLayout, sanitizeSheetName } from './columns';
+import { buildRoomLayout, sanitizeSheetName, type RoomSheetLayout } from './columns';
 import { buildConfigSheet, CONFIG_SHEET_NAME } from './configSheet';
 import { buildGradeBandsSheet, GRADE_BANDS_SHEET_NAME } from './gradeBandsSheet';
 import { buildRoomSheet } from './roomSheet';
@@ -51,7 +51,8 @@ export async function buildWorkbook(config: GeneratorConfig): Promise<BuildResul
   const bandsAddr = buildGradeBandsSheet(wb, config.gradeBands);
 
   const roomSummarySheetNames: string[] = [];
-  const summaryResults: Awaited<ReturnType<typeof buildSummarySheet>>[] = [];
+  const roomLayouts: RoomSheetLayout[] = [];
+  const roomResults: Awaited<ReturnType<typeof buildRoomSheet>>[] = [];
 
   for (const room of config.rooms) {
     const roomLayout = buildRoomLayout(config.sections);
@@ -59,15 +60,16 @@ export async function buildWorkbook(config: GeneratorConfig): Promise<BuildResul
     const roomSheetName = uniqueName(baseRoomName, usedNames);
     const roomResult = buildRoomSheet(wb, config, room, roomLayout, cfgAddr, bandsAddr, roomSheetName);
     roomSummarySheetNames.push(roomSheetName);
+    roomLayouts.push(roomLayout);
+    roomResults.push(roomResult);
 
     const baseSummaryName = `สรุป${room.label}`;
     const summarySheetName = uniqueName(baseSummaryName, usedNames);
-    const summaryResult = buildSummarySheet(wb, config, room, roomLayout, roomResult, cfgAddr, summarySheetName);
+    buildSummarySheet(wb, config, room, roomLayout, roomResult, cfgAddr, summarySheetName);
     roomSummarySheetNames.push(summarySheetName);
-    summaryResults.push(summaryResult);
   }
 
-  buildOverviewSheet(wb, config, config.rooms, summaryResults, cfgAddr);
+  buildOverviewSheet(wb, config, config.rooms, roomLayouts, roomResults, cfgAddr);
 
   // จัดลำดับชีตตามสเปก: ตั้งค่ารายวิชา, สรุปผลทุกห้อง, (ห้อง+สรุปห้อง) ต่อกันทีละคู่, เกณฑ์ตัดเกรด
   const finalOrder = [CONFIG_SHEET_NAME, OVERVIEW_SHEET_NAME, ...roomSummarySheetNames, GRADE_BANDS_SHEET_NAME];

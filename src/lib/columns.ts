@@ -17,7 +17,7 @@ export function colLetter(n: number): string {
   return s;
 }
 
-export const BEHAVIOR_RAW_LABELS = ['บวก', 'ลบ', 'ขาด'] as const;
+export const BEHAVIOR_RAW_LABELS = ['บวก', 'ลบ', 'ขาด (ครั้ง)'] as const;
 
 export interface SectionColumns {
   section: SectionConfig;
@@ -74,7 +74,6 @@ export interface SummarySheetLayout {
   sectionSummaryCols: number[]; // 1 คอลัมน์ต่อ 1 หมวด เรียงตาม sections
   colTotal: number;
   colGrade: number;
-  colAbsent: number; // คอลัมน์ ขร. (จำนวนครั้งที่ขาด)
   lastCol: number;
 }
 
@@ -87,8 +86,7 @@ export function buildSummaryLayout(sections: SectionConfig[]): SummarySheetLayou
   for (let i = 0; i < sections.length; i++) sectionSummaryCols.push(col++);
   const colTotal = col++;
   const colGrade = col++;
-  const colAbsent = col++;
-  return { colNo, colStudentId, colName, sectionSummaryCols, colTotal, colGrade, colAbsent, lastCol: colAbsent };
+  return { colNo, colStudentId, colName, sectionSummaryCols, colTotal, colGrade, lastCol: colGrade };
 }
 
 /** หา index ของหมวด behavior แรก (จิตพิสัย) และคอลัมน์ "ขาด" (ช่องดิบลำดับที่ 3) */

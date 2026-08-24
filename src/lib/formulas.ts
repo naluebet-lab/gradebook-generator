@@ -8,33 +8,47 @@ const CFG = `'${CONFIG_SHEET_NAME}'`;
 const BANDS = `'${GRADE_BANDS_SHEET_NAME}'`;
 
 export function sectionHeaderFormula(nameCell: string, fullScoreCell: string): string {
-  return `${CFG}!${nameCell}&" ("&${CFG}!${fullScoreCell}&")"`;
+  return `${CFG}!${nameCell}&" ("&IF(${CFG}!${fullScoreCell}="","",${CFG}!${fullScoreCell})&")"`;
 }
 
 export function taskNameFormula(nameCell: string): string {
-  return `${CFG}!${nameCell}`;
+  return `IF(${CFG}!${nameCell}="","",${CFG}!${nameCell})`;
 }
 
 export function fullScoreRowFormula(fullScoreCell: string): string {
   return `IF(${CFG}!${fullScoreCell}="","",${CFG}!${fullScoreCell})`;
 }
 
-export function scaleSummaryFormula(rawColStart: number, rawColEnd: number, summaryCol: number, row: number): string {
+/** หัวคอลัมน์ 2 บรรทัดของช่องสรุปคะแนนหมวด เช่น "คะแนน\n(20)" */
+export function summaryHeaderFormula(fullScoreCell: string): string {
+  return `"คะแนน"&CHAR(10)&"("&${CFG}!${fullScoreCell}&")"`;
+}
+
+/** หัวคอลัมน์ 2 บรรทัดของชีตสรุปกลุ่ม เช่น "ทฤษฎี\n(20)" */
+export function summaryColumnHeaderFormula(nameCell: string, fullScoreCell: string): string {
+  return `${CFG}!${nameCell}&CHAR(10)&"("&IF(${CFG}!${fullScoreCell}="","",${CFG}!${fullScoreCell})&")"`;
+}
+
+/** ข้อความแถวคะแนนเต็มของช่องสรุปคะแนนหมวด เช่น "รวม 20" */
+export function summaryFullScoreLabelFormula(fullScoreCell: string): string {
+  return `"รวม "&${CFG}!${fullScoreCell}`;
+}
+
+export function scaleSummaryFormula(rawColStart: number, rawColEnd: number, fullScoreCell: string, row: number): string {
   const rawRange = `${colLetter(rawColStart)}${row}:${colLetter(rawColEnd)}${row}`;
   const fullRange = `$${colLetter(rawColStart)}$7:$${colLetter(rawColEnd)}$7`;
-  const summaryFullCell = `${colLetter(summaryCol)}$7`;
-  return `IFERROR(ROUND(SUM(${rawRange})/SUM(${fullRange})*${summaryFullCell},0),0)`;
+  return `IFERROR(ROUND(SUM(${rawRange})/SUM(${fullRange})*${CFG}!${fullScoreCell},0),0)`;
 }
 
 export function behaviorSummaryFormula(
   plusCol: number,
   minusCol: number,
   absentCol: number,
-  summaryCol: number,
+  fullScoreCell: string,
   row: number,
   penaltyCell: string
 ): string {
-  const full = `${colLetter(summaryCol)}$7`;
+  const full = `${CFG}!${fullScoreCell}`;
   const plus = `${colLetter(plusCol)}${row}`;
   const minus = `${colLetter(minusCol)}${row}`;
   const absent = `${colLetter(absentCol)}${row}`;
@@ -42,8 +56,8 @@ export function behaviorSummaryFormula(
 }
 
 export function totalScoreFormula(summaryCols: number[], row: number): string {
-  const refs = summaryCols.map((c) => `${colLetter(c)}${row}`).join(',');
-  return `ROUND(SUM(${refs}),0)`;
+  const refs = summaryCols.map((c) => `${colLetter(c)}${row}`).join('+');
+  return `ROUND(${refs},0)`;
 }
 
 export function gradeFormula(
@@ -66,10 +80,27 @@ export function highlightExpr(layout: RoomSheetLayout, row: number): string {
   return `OR(${total}<50,${grade}="ขร.")`;
 }
 
-export function subjectHeaderFormula(cfg: ConfigAddresses): string {
-  return `"รหัสวิชา "&${CFG}!${cfg.subjectCode}&"   "&${CFG}!${cfg.subjectName}`;
+export function totalHeaderFormula(totalFullScoreCell: string): string {
+  return `"คะแนนรวม"&CHAR(10)&"("&${CFG}!${totalFullScoreCell}&")"`;
 }
 
-export function subjectSubHeaderFormula(cfg: ConfigAddresses): string {
-  return `${CFG}!${cfg.level}&"   ภาคเรียนที่ "&${CFG}!${cfg.semester}&"   ปีการศึกษา "&${CFG}!${cfg.academicYear}&"   ครูผู้สอน "&${CFG}!${cfg.teacherName}`;
+export function roomTitleFormula(cfg: ConfigAddresses): string {
+  return `"รหัสวิชา  "&${CFG}!${cfg.subjectCode}&"   "&${CFG}!${cfg.subjectName}`;
+}
+
+export function roomSubtitleFormula(cfg: ConfigAddresses, roomLabel: string): string {
+  const escaped = roomLabel.replace(/"/g, '""');
+  return `"ระดับชั้น "&${CFG}!${cfg.level}&"  ${escaped}      ภาคเรียนที่ "&${CFG}!${cfg.semester}&" / "&${CFG}!${cfg.academicYear}&"      ครูผู้สอน : "&${CFG}!${cfg.teacherName}`;
+}
+
+export function summaryTitleText(level: string, roomLabel: string): string {
+  return `สรุปผลการเรียน  ระดับชั้น ${level}  ${roomLabel}`;
+}
+
+export function summarySubtitleFormula(cfg: ConfigAddresses): string {
+  return `"รหัสวิชา "&${CFG}!${cfg.subjectCode}&"  "&${CFG}!${cfg.subjectName}&"      ภาคเรียนที่ "&${CFG}!${cfg.semester}&" / "&${CFG}!${cfg.academicYear}&"      ครูผู้สอน : "&${CFG}!${cfg.teacherName}`;
+}
+
+export function overviewSubtitleFormula(cfg: ConfigAddresses): string {
+  return summarySubtitleFormula(cfg);
 }
