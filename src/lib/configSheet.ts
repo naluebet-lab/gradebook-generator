@@ -1,7 +1,7 @@
 import type { Workbook } from 'exceljs';
 import type { GeneratorConfig, SectionConfig } from './types';
 import { BEHAVIOR_RAW_LABELS } from './columns';
-import { COLOR, blackFont, blueInputFont, redFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import { COLOR, blackFont, blueInputFont, redFont, allBorders, CENTER, LEFT_MID, FONT_NAME } from './styles';
 
 export const CONFIG_SHEET_NAME = 'ตั้งค่ารายวิชา';
 
@@ -35,6 +35,7 @@ function headerCell(ws: import('exceljs').Worksheet, row: number, col: number, t
   cell.font = { name: FONT_NAME, size, bold: true, color: { argb: COLOR.white } };
   cell.fill = fillFor(COLOR.bannerFill);
   cell.alignment = CENTER;
+  cell.border = allBorders();
 }
 
 export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigAddresses {
@@ -78,6 +79,7 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
     valueCell.font = blueInputFont();
     valueCell.fill = fillFor(COLOR.yellowFill);
     valueCell.alignment = LEFT_MID;
+    valueCell.border = allBorders();
     infoAddr[infoKeys[i]] = `$B$${r}`;
     r++;
   });
@@ -94,10 +96,12 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
     ws.getCell(r, 1).font = blueInputFont();
     ws.getCell(r, 1).fill = fillFor(`FF${s.colors.light}`);
     ws.getCell(r, 1).alignment = LEFT_MID;
+    ws.getCell(r, 1).border = allBorders();
     ws.getCell(r, 2).value = s.fullScore;
     ws.getCell(r, 2).font = blueInputFont();
     ws.getCell(r, 2).fill = fillFor(COLOR.yellowFill);
     ws.getCell(r, 2).alignment = CENTER;
+    ws.getCell(r, 2).border = allBorders();
     sectionRows.push({ row: r, nameCell: `$A$${r}`, fullScoreCell: `$B$${r}` });
     r++;
   });
@@ -105,10 +109,12 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
   ws.getCell(r, 1).value = 'รวมคะแนนเต็ม';
   ws.getCell(r, 1).font = blackFont({ bold: true });
   ws.getCell(r, 1).alignment = LEFT_MID;
+  ws.getCell(r, 1).border = allBorders();
   ws.getCell(r, 2).value = { formula: `SUM(B${sectionStartRow}:B${sectionStartRow + config.sections.length - 1})` };
   ws.getCell(r, 2).font = blackFont({ bold: true });
   ws.getCell(r, 2).fill = fillFor(COLOR.goldFill);
   ws.getCell(r, 2).alignment = CENTER;
+  ws.getCell(r, 2).border = allBorders();
   ws.getCell(r, 3).value = { formula: `IF(B${r}=100,"ถูกต้อง","⚠ ผลรวมต้องเท่ากับ 100")` };
   ws.getCell(r, 3).font = redFont({ bold: true, size: 13 });
   ws.getCell(r, 3).alignment = LEFT_MID;
@@ -126,19 +132,23 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
       ws.getCell(r, 1).value = { formula: sectionAddr.nameCell.replace(/\$/g, '') };
       ws.getCell(r, 1).font = blackFont();
       ws.getCell(r, 1).alignment = LEFT_MID;
+      ws.getCell(r, 1).border = allBorders();
       ws.getCell(r, 2).value = i + 1;
       ws.getCell(r, 2).font = blackFont();
       ws.getCell(r, 2).alignment = CENTER;
+      ws.getCell(r, 2).border = allBorders();
       const nameCell = ws.getCell(r, 3);
       nameCell.value = isBehavior ? BEHAVIOR_RAW_LABELS[i] : '';
       nameCell.font = blueInputFont({ size: 13 });
       nameCell.fill = fillFor(COLOR.yellowFill);
       nameCell.alignment = LEFT_MID;
+      nameCell.border = allBorders();
       const scoreCell = ws.getCell(r, 4);
       scoreCell.value = isBehavior ? '-' : '';
       scoreCell.font = blueInputFont({ size: 13 });
       scoreCell.fill = fillFor(COLOR.yellowFill);
       scoreCell.alignment = CENTER;
+      scoreCell.border = allBorders();
       rawSlotRows.push({ sectionId: s.id, rawIndex: i, row: r, nameCell: `$C$${r}`, fullScoreCell: `$D$${r}` });
       r++;
     }
@@ -152,6 +162,7 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
   ws.getCell(r, 4).font = blueInputFont();
   ws.getCell(r, 4).fill = fillFor(COLOR.yellowFill);
   ws.getCell(r, 4).alignment = CENTER;
+  ws.getCell(r, 4).border = allBorders();
   const absencePenaltyAddr = `$D$${r}`;
   r++;
   ws.getCell(r, 1).value = 'ขาดเรียนกี่ครั้งขึ้นไปจึงติด ขร. (ไม่ผ่าน)';
@@ -161,6 +172,7 @@ export function buildConfigSheet(wb: Workbook, config: GeneratorConfig): ConfigA
   ws.getCell(r, 4).font = blueInputFont();
   ws.getCell(r, 4).fill = fillFor(COLOR.yellowFill);
   ws.getCell(r, 4).alignment = CENTER;
+  ws.getCell(r, 4).border = allBorders();
   const absenceThresholdAddr = `$D$${r}`;
   r += 2;
 

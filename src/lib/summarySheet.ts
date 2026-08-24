@@ -3,7 +3,7 @@ import type { GeneratorConfig, RoomRoster } from './types';
 import { colLetter, buildSummaryLayout, type RoomSheetLayout } from './columns';
 import type { ConfigAddresses } from './configSheet';
 import { summaryTitleText, summarySubtitleFormula, summaryColumnHeaderFormula } from './formulas';
-import { COLOR, blackFont, greenFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import { COLOR, blackFont, greenFont, allBorders, CENTER, LEFT_MID, FONT_NAME } from './styles';
 import type { RoomSheetResult } from './roomSheet';
 
 const YELLOW_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.yellowFill } } as const;
@@ -78,6 +78,7 @@ export function buildSummarySheet(
     c.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLOR.white } };
     c.fill = FIXED_HEADER_FILL;
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   layout.sectionSummaryCols.forEach((col, i) => {
     const s = config.sections[i];
@@ -87,6 +88,7 @@ export function buildSummarySheet(
     c.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLOR.white } };
     c.fill = fillFor(s.colors.header);
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   [
     [layout.colTotal, 'คะแนนรวม'],
@@ -97,6 +99,7 @@ export function buildSummarySheet(
     c.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLOR.white } };
     c.fill = GOLD2_FILL;
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   ws.getRow(headerRow).height = 48;
 
@@ -118,6 +121,7 @@ export function buildSummarySheet(
     [noCell, idCell, nameCell].forEach((c) => {
       c.font = blackFont({ size: 13 });
       c.fill = WHITE_FILL;
+      c.border = allBorders();
     });
     noCell.alignment = CENTER;
     idCell.alignment = CENTER;
@@ -130,6 +134,7 @@ export function buildSummarySheet(
       c.fill = fillFor(config.sections[si].colors.light);
       c.alignment = CENTER;
       c.numFmt = '0';
+      c.border = allBorders();
     });
 
     const totalCell = ws.getCell(row, layout.colTotal);
@@ -138,12 +143,14 @@ export function buildSummarySheet(
     totalCell.fill = YELLOW_FILL;
     totalCell.alignment = CENTER;
     totalCell.numFmt = '0';
+    totalCell.border = allBorders();
 
     const gradeCell = ws.getCell(row, layout.colGrade);
     gradeCell.value = { formula: ref(roomLayout.colGrade) } as any;
     gradeCell.font = greenFont({ size: 13, bold: true });
     gradeCell.fill = YELLOW_FILL;
     gradeCell.alignment = CENTER;
+    gradeCell.border = allBorders();
   });
 
   const lastStudentRow = firstDataRow + room.students.length - 1;
@@ -207,6 +214,7 @@ export function buildSummarySheet(
     c.font = blackFont({ bold: true });
     c.alignment = CENTER;
     c.fill = fillFor('D9E1F2');
+    c.border = allBorders();
   });
   r++;
   const gradeCountRow = r;
@@ -216,6 +224,7 @@ export function buildSummarySheet(
     c.value = { formula: `COUNTIF(${gradeRange},"${g}")` } as any;
     c.font = blackFont({ bold: true });
     c.alignment = CENTER;
+    c.border = allBorders();
   });
 
   r += 3;

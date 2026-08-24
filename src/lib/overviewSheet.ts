@@ -3,7 +3,7 @@ import type { GeneratorConfig, RoomRoster } from './types';
 import { colLetter, type RoomSheetLayout } from './columns';
 import type { ConfigAddresses } from './configSheet';
 import { overviewSubtitleFormula } from './formulas';
-import { COLOR, blackFont, CENTER, LEFT_MID, FONT_NAME } from './styles';
+import { COLOR, blackFont, allBorders, CENTER, LEFT_MID, FONT_NAME } from './styles';
 import type { RoomSheetResult } from './roomSheet';
 
 export const OVERVIEW_SHEET_NAME = 'สรุปผลทุกห้อง';
@@ -75,6 +75,7 @@ export function buildOverviewSheet(
     c.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLOR.white } };
     c.fill = fillFor(COLOR.bannerFill);
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   gradeLabels.forEach((g, i) => {
     const c = ws.getCell(headerRow, gradeStartCol + i);
@@ -82,6 +83,7 @@ export function buildOverviewSheet(
     c.font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLOR.white } };
     c.fill = fillFor(COLOR.bannerFill);
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   [
     [colAbsent, 'ขร.'],
@@ -93,6 +95,7 @@ export function buildOverviewSheet(
     c.font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLOR.white } };
     c.fill = fillFor(COLOR.bannerFill);
     c.alignment = CENTER;
+    c.border = allBorders();
   });
   ws.getRow(headerRow).height = 24;
 
@@ -112,12 +115,14 @@ export function buildOverviewSheet(
     ws.getCell(row, colRoom).value = `${config.subject.level} ${room.label}`.trim();
     ws.getCell(row, colRoom).font = blackFont();
     ws.getCell(row, colRoom).alignment = LEFT_MID;
+    ws.getCell(row, colRoom).border = allBorders();
 
     ws.getCell(row, colCount).value = { formula: `COUNTA(${nameRange})` } as any;
     ws.getCell(row, colAvg).value = { formula: `ROUND(AVERAGE(${totalRange}),2)` } as any;
     [colCount, colAvg].forEach((c) => {
       ws.getCell(row, c).font = blackFont();
       ws.getCell(row, c).alignment = CENTER;
+      ws.getCell(row, c).border = allBorders();
     });
 
     gradeLabels.forEach((g, gi) => {
@@ -125,6 +130,7 @@ export function buildOverviewSheet(
       cell.value = { formula: `COUNTIF(${gradeRange},"${g}")` } as any;
       cell.font = blackFont();
       cell.alignment = CENTER;
+      cell.border = allBorders();
     });
 
     ws.getCell(row, colAbsent).value = { formula: `COUNTIF(${gradeRange},"ขร.")` } as any;
@@ -137,6 +143,7 @@ export function buildOverviewSheet(
     [colAbsent, colPass, colFail].forEach((c) => {
       ws.getCell(row, c).font = blackFont();
       ws.getCell(row, c).alignment = CENTER;
+      ws.getCell(row, c).border = allBorders();
     });
   });
 
@@ -147,6 +154,7 @@ export function buildOverviewSheet(
     ws.getCell(totalRow, colRoom).value = 'รวมทั้งหมด';
     ws.getCell(totalRow, colRoom).font = blackFont({ bold: true });
     ws.getCell(totalRow, colRoom).alignment = LEFT_MID;
+    ws.getCell(totalRow, colRoom).border = allBorders();
 
     const countLetter = colLetter(colCount);
     const avgLetter = colLetter(colAvg);
@@ -165,13 +173,16 @@ export function buildOverviewSheet(
       cell.font = blackFont({ bold: true });
       cell.alignment = CENTER;
       cell.fill = fillFor(COLOR.yellowFill);
+      cell.border = allBorders();
     }
     ws.getCell(totalRow, colCount).font = blackFont({ bold: true });
     ws.getCell(totalRow, colCount).alignment = CENTER;
     ws.getCell(totalRow, colCount).fill = fillFor(COLOR.yellowFill);
+    ws.getCell(totalRow, colCount).border = allBorders();
     ws.getCell(totalRow, colAvg).font = blackFont({ bold: true });
     ws.getCell(totalRow, colAvg).alignment = CENTER;
     ws.getCell(totalRow, colAvg).fill = fillFor(COLOR.yellowFill);
+    ws.getCell(totalRow, colAvg).border = allBorders();
     ws.getCell(totalRow, colRoom).fill = fillFor(COLOR.yellowFill);
   }
 
