@@ -14,7 +14,8 @@ function cellText(value: ExcelJS.CellValue): string {
 }
 
 /**
- * อ่านไฟล์รายชื่อจาก .xlsx/.xls (ใช้ชีตแรก คอลัมน์ A/B/C = เลขที่/เลขประจำตัว/ชื่อ-สกุล)
+ * อ่านไฟล์รายชื่อจาก .xlsx/.xls (ใช้ชีตแรก คอลัมน์ A/B/C = เลขที่/เลขประจำตัว/ชื่อ-สกุล
+ * — ถ้าไฟล์แยกชื่อกับนามสกุลเป็นคอลัมน์ C/D สองคอลัมน์ ระบบจะรวมให้อัตโนมัติ)
  * ข้ามแถวหัวตาราง/แถวว่างอัตโนมัติเหมือนไฟล์ CSV
  */
 export async function parseRosterXlsx(file: File, roomLabel?: string): Promise<ParsedRosterResult> {
@@ -27,7 +28,7 @@ export async function parseRosterXlsx(file: File, roomLabel?: string): Promise<P
   if (ws) {
     ws.eachRow((row) => {
       const cells: string[] = [];
-      for (let c = 1; c <= 3; c++) {
+      for (let c = 1; c <= 4; c++) {
         cells.push(cellText(row.getCell(c).value).trim());
       }
       rows.push(cells);
